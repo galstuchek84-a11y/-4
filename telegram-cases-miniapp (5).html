@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Gift Cases</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #0e1116);
+    --card: var(--tg-theme-secondary-bg-color, #181c24);
+    --text: var(--tg-theme-text-color, #f2f4f8);
+    --hint: var(--tg-theme-hint-color, #8b93a3);
+    --accent: var(--tg-theme-button-color, #3d8bfd);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --line: rgba(128, 138, 160, 0.18);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  img { -webkit-user-drag: none; }
+
+  /* ---------- Верхняя панель ---------- */
+  .top {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .user { font-weight: 600; font-size: 15px; }
+  .balance {
+    display: flex; align-items: baseline; gap: 6px;
+    padding: 6px 12px; border-radius: 999px; background: var(--card); font-weight: 700;
+  }
+  .ton { font-size: 11px; color: var(--hint); font-weight: 500; }
+
+  section { padding: 16px; }
+  h2 { margin: 0 0 12px; font-size: 20px; }
+  h3.sec { margin: 18px 0 8px; font-size: 15px; }
+  .hint { color: var(--hint); font-size: 13px; }
+
+  /* ---------- Бонус ---------- */
+  .bonus {
+    width: 100%; margin-bottom: 14px; padding: 12px 14px; border-radius: 14px; background: var(--card);
+    display: flex; justify-content: space-between; align-items: center; font-weight: 600;
+  }
+  .bonus:disabled { opacity: 0.6; cursor: default; }
+  .bonus span:last-child { color: var(--accent); }
+
+  /* ---------- Список кейсов ---------- */
+  .cases-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .case-card { padding: 10px; border-radius: 18px; background: var(--card); text-align: center; transition: transform 0.12s; }
+  .case-card:active { transform: scale(0.97); }
+  .cover {
+    aspect-ratio: 1 / 1; border-radius: 14px; padding: 14%;
+    background: linear-gradient(145deg, var(--c1), var(--c2));
+    box-shadow: inset 0 0 40px rgba(255, 255, 255, 0.15);
+  }
+  .ct { margin-top: 8px; font-weight: 700; }
+  .cp { margin-top: 2px; color: var(--hint); font-size: 14px; }
+
+  /* ---------- Экран кейса ---------- */
+  .case-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .back { padding: 8px 12px; border-radius: 10px; background: var(--card); }
+  .roulette { position: relative; height: 140px; overflow: hidden; border-radius: 16px; background: var(--card); padding: 6px 0; }
+  .roulette::before, .roulette::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; z-index: 2; pointer-events: none; }
+  .roulette::before { left: 0; background: linear-gradient(90deg, var(--card), transparent); }
+  .roulette::after { right: 0; background: linear-gradient(270deg, var(--card), transparent); }
+  .marker {
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; z-index: 3;
+    background: var(--accent); border-radius: 2px; box-shadow: 0 0 12px var(--accent);
+  }
+  .strip { display: flex; height: 100%; }
+  .it {
+    flex: 0 0 104px; width: 104px; min-width: 0; margin-right: 8px; overflow: hidden;
+    height: 128px; padding: 6px; border-radius: 12px;
+    background: var(--bg); border: 2px solid var(--rc); box-shadow: inset 0 -34px 40px -34px var(--rc);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  .it .host { width: 76px; height: 76px; display: flex; align-items: center; justify-content: center; }
+  .it .nm { margin-top: 4px; max-width: 100%; font-size: 10px; color: var(--hint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .it.dim { opacity: 0.35; }
+  .it.win { transform: scale(1.06); }
+
+  .open-row { display: flex; align-items: center; gap: 12px; margin: 14px 0; }
+  .btn { flex: 1; padding: 14px; border-radius: 14px; font-weight: 700; font-size: 16px; background: var(--accent); color: var(--accent-text); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .btn.sec { background: var(--card); color: var(--text); }
+  .fast { display: flex; align-items: center; gap: 6px; color: var(--hint); font-size: 14px; white-space: nowrap; }
+
+  /* ---------- Карточки предметов (2 в ряд) ---------- */
+  .items-grid, .inv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .ic {
+    padding: 8px 6px; border-radius: 12px; background: var(--card); text-align: center; cursor: pointer;
+    border: 2px solid var(--rc); box-shadow: inset 0 -30px 36px -30px var(--rc);
+    content-visibility: auto; contain-intrinsic-size: 170px 190px;
+    transition: opacity 0.2s;
+  }
+  .ic .host { width: 100%; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; }
+  .ic .nm { font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ic .vl { font-size: 11px; color: var(--hint); }
+  .ic.sel { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .host svg, .host img { width: 100%; height: 100%; }
+  .host img { object-fit: contain; pointer-events: none; }
+  .inv-grid .ic button { width: 100%; margin-top: 6px; padding: 8px; border-radius: 10px; background: var(--bg); font-size: 12px; font-weight: 600; }
+  .items-grid .empty, .inv-grid .empty { grid-column: 1 / -1; }
+  .empty { text-align: center; color: var(--hint); padding: 30px 0; font-size: 14px; }
+  .inv-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
+  .inv-top .btn { flex: 0 0 auto; padding: 10px 14px; font-size: 14px; }
+
+  /* ---------- Апгрейдер ---------- */
+  .gauge { position: relative; width: 260px; height: 260px; margin: 4px auto 14px; }
+  .gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .gauge .ptr { position: absolute; inset: 0; }
+  .gauge .ptr::before {
+    content: ""; position: absolute; top: 0; left: 50%; margin-left: -9px;
+    border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 18px solid #fff;
+    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.7));
+  }
+  .gauge .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 50px; }
+  .gauge .pct { font-size: 38px; font-weight: 800; color: var(--gc, #8b93a3); }
+  .gauge .sub { font-size: 13px; color: var(--hint); }
+  .luck { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(76, 217, 100, 0.14); color: #4cd964; font-size: 14px; font-weight: 600; text-align: center; }
+  .up-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .up-box { padding: 12px; border-radius: 14px; background: var(--card); text-align: center; min-height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .up-box .lbl { font-size: 12px; color: var(--hint); }
+  .up-box .big { font-weight: 700; margin-top: 4px; }
+  .up-box .host { width: 64px; height: 64px; }
+  .slider { width: 100%; margin: 6px 0 2px; accent-color: var(--accent); }
+
+  /* ---------- Промокоды ---------- */
+  .code-box { display: flex; gap: 8px; }
+  .code-box input {
+    flex: 1; min-width: 0; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font: inherit; font-size: 16px; text-transform: uppercase; outline: none;
+    user-select: text; -webkit-user-select: text;
+  }
+  .code-box input:focus { border-color: var(--accent); }
+  .code-box .btn { flex: 0 0 auto; padding: 13px 16px; }
+  .code-row { display: flex; justify-content: space-between; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--card); font-size: 14px; }
+
+  /* ---------- Нижние вкладки ---------- */
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex;
+    background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabs button { flex: 1; padding: 12px 0; font-size: 13px; color: var(--hint); }
+  .tabs button b { display: block; font-size: 20px; margin-bottom: 2px; }
+  .tabs button.on { color: var(--accent); }
+
+  /* ---------- Окно выигрыша ---------- */
+  .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; padding: 20px; animation: fade 0.2s; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { transform: scale(0.8); opacity: 0; } }
+  .mbox { width: 100%; max-width: 340px; padding: 20px; border-radius: 22px; background: var(--card); text-align: center; border: 2px solid var(--rc); box-shadow: 0 0 40px -6px var(--rc); animation: pop 0.25s; }
+  .mbox .host { width: 190px; height: 190px; margin: 0 auto; }
+  .mbox h3 { margin: 6px 0 2px; font-size: 20px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #111; background: var(--rc); }
+  .mbox .row { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); z-index: 60;
+    padding: 10px 16px; border-radius: 12px; background: #2b3142; color: #fff; font-size: 14px;
+    opacity: 0; pointer-events: none; transition: 0.2s; max-width: 90%; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .err { text-align: center; padding: 30px 10px; font-size: 14px; line-height: 1.5; color: #ff8a8a; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="user" id="user">🎁 Gift Cases</div>
+  <div class="balance"><span>⭐ <span id="bal">0</span></span><span class="ton" id="balTon"></span></div>
+</div>
+
+<!-- Кейсы -->
+<section id="v-cases">
+  <button class="bonus" id="bonus"><span>🎁 Ежедневный бонус</span><span id="bonusTxt"></span></button>
+  <h2>Кейсы</h2>
+  <div class="cases-grid" id="casesGrid"><div class="hint">Загрузка…</div></div>
+  <p class="hint" style="margin-top:16px">
+    Цены подарков — стартовые цены в Telegram (в ⭐), цена кейса считается из них. Демо-режим: ⭐ здесь виртуальные и не связаны с настоящими Telegram Stars. Продажа идёт с комиссией 10%, как на торговой площадке.
+  </p>
+</section>
+
+<!-- Один кейс -->
+<section id="v-case" hidden>
+  <div class="case-head">
+    <button class="back" id="back">← Назад</button>
+    <div>
+      <div style="font-weight:700;font-size:18px" id="caseTitle"></div>
+      <div class="hint" id="casePrice"></div>
+    </div>
+  </div>
+  <div class="roulette" id="roulette"><div class="marker"></div><div class="strip" id="strip"></div></div>
+  <div class="open-row">
+    <button class="btn" id="openBtn" disabled>Загрузка…</button>
+    <label class="fast"><input type="checkbox" id="fast"> Быстро</label>
+  </div>
+  <h2 style="font-size:16px">Что может выпасть</h2>
+  <div class="items-grid" id="itemsGrid"></div>
+</section>
+
+<!-- Апгрейдер -->
+<section id="v-up" hidden>
+  <h2>Апгрейдер</h2>
+  <div class="luck" id="luck" hidden></div>
+  <div class="gauge" id="gauge">
+    <svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="80" fill="none" stroke="rgba(255,90,90,0.35)" stroke-width="14"/>
+      <circle id="gWin" cx="100" cy="100" r="80" fill="none" stroke="#4cd964" stroke-width="14" stroke-dasharray="0 503"/>
+    </svg>
+    <div class="ptr" id="ptr"></div>
+    <div class="mid"><div class="pct" id="gPct">—</div><div class="sub" id="gSub">выберите предметы и цель</div></div>
+  </div>
+  <div class="up-sum">
+    <div class="up-box"><div class="lbl">Ваша ставка</div><div class="big" id="upStake">—</div><div class="hint" id="upStakeSub"></div></div>
+    <div class="up-box"><div class="lbl">Цель</div><div class="host" id="upTHost"></div><div class="big" id="upTName">не выбрана</div><div class="hint" id="upTVal"></div></div>
+  </div>
+  <button class="btn" id="upBtn" style="width:100%" disabled>Выберите предметы и цель</button>
+  <h3 class="sec">Звёзды в ставку: ⭐ <span id="upBalVal">0</span></h3>
+  <input class="slider" type="range" id="upBal" min="0" max="0" value="0" step="1">
+  <h3 class="sec">Ваши предметы</h3>
+  <div class="inv-grid" id="upInv"></div>
+  <h3 class="sec">Выберите цель</h3>
+  <div class="items-grid" id="upTargets"></div>
+  <button class="btn sec" id="upMore" style="width:100%;margin-top:10px" hidden>Показать ещё</button>
+  <p class="hint" style="margin-top:14px">Шанс = ставка / цена цели, минус 5% комиссии. Цена предмета — стартовая цена подарка в Telegram, без комиссии продажи.</p>
+</section>
+
+<!-- Инвентарь -->
+<section id="v-inv" hidden>
+  <h2>Инвентарь</h2>
+  <div class="inv-top"><div class="hint" id="invSum"></div><button class="btn sec" id="sellAll">Продать всё</button></div>
+  <div class="inv-grid" id="invGrid"></div>
+</section>
+
+<!-- Промокоды -->
+<section id="v-codes" hidden>
+  <h2>Промокоды</h2>
+  <div class="code-box">
+    <input id="codeInput" placeholder="Введите код" autocomplete="off" autocapitalize="characters" maxlength="32">
+    <button class="btn" id="codeBtn">Активировать</button>
+  </div>
+  <h3 class="sec">Активированные</h3>
+  <div id="codeList"></div>
+</section>
+
+<nav class="tabs">
+  <button data-tab="cases" class="on"><b>📦</b>Кейсы</button>
+  <button data-tab="up"><b>⚡</b>Апгрейд</button>
+  <button data-tab="inv"><b>🎒</b>Инвентарь</button>
+  <button data-tab="codes"><b>🎟</b>Коды</button>
+</nav>
+
+<div class="modal" id="modal" hidden></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  /* ================= Настройки ================= */
+  const OWNER = 'denzyve', REPO = 'cdn-telegram-gifts', DIR = 'assets/tgs/';
+  const BASE = `https://${OWNER}.github.io/${REPO}/${DIR}`;
+  const STORE_KEY = 'tg_cases_v3';
+  const NAMES_KEY = 'tg_cases_names_v1';
+
+  // Экономика (по мотивам Telegram): валюта — Stars, рядом эквивалент в TON.
+  // Обычные подарки в Telegram стоят 15–100 ⭐, коллекционные торгуются в TON.
+  const START_BALANCE = 100;      // ⭐
+  const BONUS = 25;               // ⭐ раз в сутки
+  const STARS_PER_GRAM = 50;      // ориентир на декабрь 2026: 1 GRAM ≈ 0,79 $, 1 ⭐ ≈ 0,015 $. Поправьте под себя
+  const RTP = 0.96;               // доля цены кейса, которая в среднем возвращается игроку
+  const SELL_FEE = 0.10;          // комиссия торговой площадки при продаже
+  const ITEMS_PER_CASE = 12;
+  const MAX_CONCURRENT = 4;       // одновременных загрузок .tgs
+  const TEXT_CACHE_MAX = 60;      // сколько распакованных анимаций держим в памяти
+  const TARGETS_PAGE = 30;
+
+  // Редкости: вес выпадения и множитель стоимости относительно цены кейса (отдача ≈ 96%).
+  const RAR = [
+    { label: 'Обычный',     w: 55, mult: 0.3, color: '#9aa4b2' },
+    { label: 'Необычный',   w: 25, mult: 0.7, color: '#4cc38a' },
+    { label: 'Редкий',      w: 12, mult: 1.5, color: '#4aa3ff' },
+    { label: 'Эпический',   w: 6,  mult: 4,   color: '#b06cff' },
+    { label: 'Легендарный', w: 2,  mult: 10,  color: '#ffb020' }
+  ];
+  // Редкость подарка определяется его ценой при выходе (⭐): <50, 50–99, 100–499, 500–1999, от 2000.
+  // mix — сколько подарков каждой редкости попадёт в кейс. Цена кейса считается сама из цен подарков.
+  const CASE_DEFS = [
+    { id: 'starter', title: 'Стартовый', mix: [6, 4, 2, 0, 0], color: ['#3a7bd5', '#00d2ff'], seed: 11 },
+    { id: 'classic', title: 'Классика',  mix: [4, 4, 3, 1, 0], color: ['#11998e', '#38ef7d'], seed: 22 },
+    { id: 'premium', title: 'Премиум',   mix: [2, 3, 3, 3, 1], color: ['#8e2de2', '#ff6ec4'], seed: 33 },
+    { id: 'elite',   title: 'Элитный',   mix: [1, 2, 3, 3, 3], color: ['#f7971e', '#ffd200'], seed: 44 }
+  ];
+
+  // Промокоды. coins — звёзды; item — случайный подарок редкости 0..4;
+  // luck — повышенная удача: на N апгрейдов шанс равен chance %.
+  // Список виден любому, кто откроет код страницы: настоящие коды проверяйте на сервере.
+  const CODES = {
+    WELCOME:  { coins: 50 },
+    GIFT2026: { coins: 250 },
+    EPIC:     { item: 3 },
+    LEGEND:   { item: 4 },
+    LUCK90:   { luck: { charges: 3, chance: 90 } }
+    // NEWYEAR: { coins: 500, until: Date.parse('2027-01-10T23:59:59+03:00') }
+  };
+
+  // Рулетка и апгрейдер
+  const ITEM_W = 104, GAP = 8, STEP = ITEM_W + GAP, STRIP_LEN = 60, WIN_IDX = 48;
+  const UP_EDGE = 0.05, UP_MAX = 90, UP_MIN = 2, UP_C = 503;
+
+  /* ================= Названия подарков как в Telegram ================= */
+  const NAMES = [
+    'Plush Pepe', 'Heart Locket', "Durov's Cap", 'Precious Peach', 'Heroic Helmet', 'Mighty Arm', 'Nail Bracelet',
+    'Astral Shard', 'Gem Signet', 'Mini Oscar', 'Perfume Bottle', 'Magic Potion', 'Loot Bag', 'Genie Lamp',
+    'Swiss Watch', 'Vintage Cigar', 'Scared Cat', 'Sharp Tongue', 'Toy Bear', 'Neko Helmet', 'Eternal Rose',
+    'Berry Box', 'Bunny Muffin', 'Electric Skull', 'Diamond Ring', 'Love Potion', 'Top Hat', 'Signet Ring',
+    'Bonded Ring', 'Ion Gem', 'Kissed Frog', 'Voodoo Doll', 'Trapped Heart', 'Spy Agaric', 'Homemade Cake',
+    'Spiced Wine', 'Evil Eye', 'Jelly Bunny', 'Holiday Drink', 'Flying Broom', 'Light Sword', 'Jester Hat',
+    'Winter Wreath', 'Snow Globe', 'Snow Mittens', 'Lunar Snake', 'Big Year', 'Hex Pot', 'Joyful Bundle',
+    'Record Player', 'Party Sparkler', 'Snake Box', 'Lol Pop', 'Candy Cane', 'Cookie Heart', 'Xmas Stocking',
+    'Jingle Bells', 'Tama Gadget', 'Desk Calendar', 'B-Day Candle', 'Ginger Cookie', 'Pet Snake', 'Star Notepad',
+    'Easter Egg', 'Hanging Star', 'Sleigh Bell', 'Snoop Dogg', 'Snoop Cigar', 'Swag Bag', 'Skull Flower',
+    'Restless Jar', 'Witch Hat', 'Crystal Ball', 'Cupid Charm', 'Valentine Box', 'Eternal Candle', 'Lush Bouquet',
+    'Whip Cupcake', 'Instant Ramen', 'Faith Amulet', 'Mad Pumpkin', 'Moon Pendant', 'Bow Tie', 'Santa Hat',
+    'Input Key', "Khabib's Papakha", 'UFC Strike', 'Victory Medal', 'Mousse Cake', 'Ice Cream', 'Pool Float',
+    'Westside Sign', 'Low Rider', 'Fresh Socks', 'Sky Stilettos', 'Artisan Brick', 'Jack-in-the-Box',
+    'Heart', 'Bear', 'Gift', 'Rose', 'Cake', 'Bouquet', 'Rocket', 'Champagne', 'Trophy', 'Ring', 'Diamond',
+    'Hypno Lollipop', 'Sakura Flower', 'Stellar Rocket', 'Rare Bird', 'Love Candle', "Durov's Glasses"
+  ];
+  const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const NAME_MAP = new Map(NAMES.map(n => [norm(n), n]));
+  const VOCAB = new Set(NAMES.flatMap(n => n.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)));
+  const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+  const nameCache = new Map();
+
+  function segment(s) { // разбиение слитного названия на известные слова
+    const n = s.length, best = new Array(n + 1).fill(null);
+    best[0] = [];
+    for (let i = 0; i < n; i++) {
+      if (!best[i]) continue;
+      for (let j = i + 1; j <= n; j++) {
+        if (VOCAB.has(s.slice(i, j)) && (!best[j] || best[j].length > best[i].length + 1)) best[j] = [...best[i], s.slice(i, j)];
+      }
+    }
+    return best[n];
+  }
+  function giftName(slug) {
+    if (nameCache.has(slug)) return nameCache.get(slug);
+    const base = slug.split('/').pop().replace(/\.tgs$/i, '');
+    const key = norm(base);
+    let out = NAME_MAP.get(key);
+    if (!out) {
+      if (/[-_\s]|[a-z][A-Z]/.test(base)) {
+        out = base.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[-_\s]+/).filter(Boolean).map(cap).join(' ');
+      } else {
+        const seg = segment(key);
+        out = seg ? seg.map(cap).join(' ') : cap(base);
+      }
+    }
+    nameCache.set(slug, out);
+    return out;
+  }
+
+  /* ================= Цены подарков при выходе ================= */
+  // Цена в Telegram Stars на старте продаж. Данные собраны из открытых источников и неполные:
+  // для подарков, которых нет в таблице, цена оценивается (см. EST). Дополните таблицу при необходимости.
+  // Для Flying Broom источники расходятся (15 и 50), взято 50.
+  const PRICES = {
+    'Plush Pepe': 2000, 'Heart Locket': 10000, "Durov's Cap": 1000, 'Precious Peach': 1000,
+    'Perfume Bottle': 500, 'Homemade Cake': 500, 'Astral Shard': 500, 'Mini Oscar': 500, 'Toy Bear': 500,
+    'B-Day Candle': 350, 'Sleigh Bell': 200, 'Signet Ring': 150,
+    'Diamond Ring': 1000, 'Love Potion': 1000, 'Top Hat': 1000,
+    'Eternal Rose': 100, 'Vintage Cigar': 100, 'Swiss Watch': 100, 'Ion Gem': 100,
+    'Santa Hat': 50, 'Berry Box': 50, 'Magic Potion': 50, 'Sharp Tongue': 50, 'Bunny Muffin': 50, 'Flying Broom': 50,
+    'Trapped Heart': 25, 'Skull Flower': 25, 'Scared Cat': 25, 'Mad Pumpkin': 25, 'Hypno Lollipop': 25,
+    'Eternal Candle': 25, 'Star Notepad': 25, 'Sakura Flower': 25,
+    'Kissed Frog': 15, 'Hex Pot': 15, 'Evil Eye': 15, 'Spy Agaric': 15, 'Voodoo Doll': 15,
+    'Crystal Ball': 15, 'Ginger Cookie': 15, 'Lol Pop': 15,
+    // обычные подарки (15–100 ⭐)
+    'Heart': 15, 'Bear': 15, 'Gift': 25, 'Rose': 25, 'Cake': 50, 'Bouquet': 50, 'Rocket': 50,
+    'Champagne': 50, 'Trophy': 100, 'Ring': 100, 'Diamond': 100
+  };
+  const PRICE_MAP = new Map(Object.entries(PRICES).map(([k, v]) => [norm(k), v]));
+  const EST = [15, 15, 15, 25, 25, 25, 50, 50, 100, 150, 500]; // оценка для подарков вне таблицы
+  function releasePrice(slug) {
+    const key = norm(giftName(slug));
+    return PRICE_MAP.get(key) || EST[Math.floor(fnv(key) * EST.length)];
+  }
+
+  /* ================= Валюта ================= */
+  const fmtN = n => Math.round(n).toLocaleString('ru-RU');
+  const star = n => '⭐ ' + fmtN(n);
+  // С июня 2026 монета TON называется GRAM (сам блокчейн по-прежнему TON)
+  const gramOf = n => '≈ ' + (n / STARS_PER_GRAM).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' GRAM';
+  const fmtPct = n => n.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+  const sellPrice = it => Math.max(1, Math.floor(it.value * (1 - SELL_FEE)));
+
+  /* ================= Telegram ================= */
+  const tg = window.Telegram && window.Telegram.WebApp;
+  try { tg.ready(); tg.expand(); } catch (e) {}
+  const haptic = {
+    tick() { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} },
+    hit(t) { try { tg.HapticFeedback.impactOccurred(t || 'light'); } catch (e) {} },
+    ok()   { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} },
+    err()  { try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {} }
+  };
+
+  /* ================= Утилиты ================= */
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, txt) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt != null) e.textContent = txt;
+    return e;
+  };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  function rnd() { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; }
+  function mulberry(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(arr, seed) {
+    const r = mulberry(seed), a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function fnv(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0) / 4294967296;
+  }
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  /* ================= Состояние ================= */
+  const state = { balance: START_BALANCE, inv: [], lastBonus: 0, nextId: 1, codes: [], luck: null };
+  try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (e) {}
+  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
+  function updBal() {
+    $('#bal').textContent = fmtN(state.balance);
+    $('#balTon').textContent = gramOf(state.balance);
+  }
+
+  /* ================= Загрузка .tgs: очередь, кэш, миниатюры ================= */
+  let active = 0;
+  const queue = [];
+  function limited(fn) {
+    return new Promise((res, rej) => { queue.push({ fn, res, rej }); pump(); });
+  }
+  function pump() {
+    while (active < MAX_CONCURRENT && queue.length) {
+      const { fn, res, rej } = queue.shift();
+      active++;
+      fn().then(res, rej).finally(() => { active--; pump(); });
+    }
+  }
+
+  const tgsCache = new Map(); // name -> Promise<string>, с вытеснением старых
+  function fetchTgs(name) {
+    if (tgsCache.has(name)) {
+      const p = tgsCache.get(name);
+      tgsCache.delete(name); tgsCache.set(name, p); // «свежее»
+      return p;
+    }
+    const p = limited(async () => {
+      const url = BASE + name.split('/').map(encodeURIComponent).join('/') + '.tgs';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(res.status);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      try { return pako.ungzip(bytes, { to: 'string' }); }
+      catch (e) { return new TextDecoder().decode(bytes); }
+    });
+    p.catch(() => tgsCache.delete(name));
+    tgsCache.set(name, p);
+    while (tgsCache.size > TEXT_CACHE_MAX) tgsCache.delete(tgsCache.keys().next().value);
+    return p;
+  }
+
+  // Статичные миниатюры (PNG): в сетках и рулетке вместо десятков живых анимаций
+  const thumbCache = new Map();   // name -> Promise<string|null>
+  const thumbUrls = new Map();    // name -> dataURL (готовые)
+  let thumbChain = Promise.resolve();
+  function thumb(name) {
+    if (!thumbCache.has(name)) {
+      const p = thumbChain.then(() => makeThumb(name)).catch(() => null);
+      thumbChain = p;
+      thumbCache.set(name, p);
+      p.then(u => { if (u) thumbUrls.set(name, u); });
+    }
+    return thumbCache.get(name);
+  }
+  async function makeThumb(name) {
+    const text = await fetchTgs(name);
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;width:128px;height:128px;pointer-events:none';
+    document.body.appendChild(box);
+    try {
+      const anim = lottie.loadAnimation({
+        container: box, renderer: 'canvas', loop: false, autoplay: false,
+        animationData: JSON.parse(text), rendererSettings: { clearCanvas: true }
+      });
+      await new Promise((res, rej) => {
+        anim.addEventListener('DOMLoaded', res);
+        anim.addEventListener('data_failed', rej);
+        setTimeout(rej, 8000);
+      });
+      anim.goToAndStop(Math.floor(anim.totalFrames * 0.35), true);
+      await new Promise(r => requestAnimationFrame(r));
+      const url = box.querySelector('canvas').toDataURL('image/png');
+      anim.destroy();
+      return url;
+    } finally { box.remove(); }
+  }
+  function imgEl(url) {
+    const i = new Image();
+    i.src = url; i.alt = ''; i.draggable = false; i.decoding = 'async';
+    return i;
+  }
+
+  // Живая анимация (только там, где она действительно нужна)
+  async function mount(host, name, opts = {}) {
+    try {
+      const text = await fetchTgs(name);
+      if (!host.isConnected) return;
+      if (host._anim) host._anim.destroy();
+      host.textContent = '';
+      host._anim = lottie.loadAnimation({
+        container: host, renderer: 'svg', loop: opts.loop !== false, autoplay: true,
+        animationData: JSON.parse(text)
+      });
+    } catch (e) { host.textContent = '🎁'; }
+  }
+  function destroyAnims(root) {
+    root.querySelectorAll('.host').forEach(h => { if (h._anim) { h._anim.destroy(); h._anim = null; } });
+  }
+
+  const lazyIO = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (e.isIntersecting) { lazyIO.unobserve(e.target); if (e.target._load) e.target._load(); }
+    }
+  }, { rootMargin: '200px' });
+  function lazyThumb(host, name) {
+    const ready = thumbUrls.get(name);
+    if (ready) { host.appendChild(imgEl(ready)); return; }          // без мерцания
+    host._load = () => thumb(name).then(u => {
+      if (host.isConnected) host.replaceChildren(u ? imgEl(u) : document.createTextNode('🎁'));
+    });
+    lazyIO.observe(host);
+  }
+  function lazyAnim(host, name) { host._load = () => mount(host, name); lazyIO.observe(host); }
+
+  // В фоне анимации не крутим
+  document.addEventListener('visibilitychange', () => { document.hidden ? lottie.pause() : lottie.play(); });
+
+  /* ================= Список подарков ================= */
+  async function loadPool() {
+    const q = new URLSearchParams(location.search).get('gifts');
+    if (q) return q.split(',').map(s => s.trim()).filter(Boolean);
+    try {
+      const c = JSON.parse(localStorage.getItem(NAMES_KEY));
+      if (c && Date.now() - c.t < 864e5 && c.names.length) return c.names;
+    } catch (e) {}
+    const r1 = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}`);
+    if (!r1.ok) throw new Error('GitHub API ' + r1.status);
+    const branch = (await r1.json()).default_branch;
+    const r2 = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+    if (!r2.ok) throw new Error('GitHub API ' + r2.status);
+    const tree = await r2.json();
+    const names = tree.tree
+      .filter(f => f.type === 'blob' && f.path.startsWith(DIR) && /\.tgs$/i.test(f.path))
+      .map(f => f.path.slice(DIR.length).replace(/\.tgs$/i, ''));
+    if (names.length < 3) throw new Error('В репозитории мало .tgs файлов');
+    try { localStorage.setItem(NAMES_KEY, JSON.stringify({ t: Date.now(), names })); } catch (e) {}
+    return names;
+  }
+
+  /* ================= Кейсы и каталог ================= */
+  let cases = [], catalog = [], cur = null, busy = false;
+
+  const tierOf = v => v >= 2000 ? 4 : v >= 500 ? 3 : v >= 100 ? 2 : v >= 50 ? 1 : 0;
+  const niceRound = x => x < 100 ? Math.max(5, Math.round(x / 5) * 5)
+    : x < 1000 ? Math.round(x / 25) * 25 : Math.round(x / 100) * 100;
+  const priceItem = name => { const value = releasePrice(name); return { name, tier: tierOf(value), value }; };
+
+  function buildCases(pool) {
+    const priced = pool.map(priceItem);
+    const byTier = RAR.map((_, t) => priced.filter(i => i.tier === t));
+    cases = CASE_DEFS.map(d => {
+      const lists = byTier.map((l, t) => shuffle(l, d.seed + t));
+      const pick = [];
+      d.mix.forEach((n, t) => pick.push(...lists[t].splice(0, n)));
+
+      // если подарков нужной редкости не хватило, добираем ближайшими по цене к «центру» кейса
+      const need = ITEMS_PER_CASE - pick.length;
+      if (need > 0) {
+        const total = d.mix.reduce((a, b) => a + b, 0);
+        const center = d.mix.reduce((s, n, t) => s + n * t, 0) / total;
+        pick.push(...lists.flat().sort((a, b) => Math.abs(a.tier - center) - Math.abs(b.tier - center)).slice(0, need));
+      }
+
+      // цена кейса = ожидаемая стоимость выпадения / RTP
+      const present = [...new Set(pick.map(i => i.tier))];
+      const tw = present.reduce((s, t) => s + RAR[t].w, 0);
+      const ev = present.reduce((s, t) => {
+        const l = pick.filter(i => i.tier === t);
+        return s + RAR[t].w / tw * (l.reduce((a, i) => a + i.value, 0) / l.length);
+      }, 0);
+      return { ...d, price: niceRound(ev / RTP), all: pick, items: pick, ready: false };
+    });
+  }
+  function buildCatalog(pool) {
+    let list = pool.map(priceItem).sort((a, b) => a.value - b.value);
+    if (list.length > 150) { const step = list.length / 150; list = Array.from({ length: 150 }, (_, i) => list[Math.floor(i * step)]); }
+    catalog = list;
+  }
+  async function prepareCase(c) {
+    if (c.ready) return;
+    const ok = await Promise.all(c.all.map(i => fetchTgs(i.name).then(() => true, () => false)));
+    c.items = c.all.filter((_, k) => ok[k]);
+    c.ready = true;
+    await Promise.all(c.items.map(i => thumb(i.name)));
+  }
+  function pickItem(c) {
+    const tiers = [...new Set(c.items.map(i => i.tier))];
+    const total = tiers.reduce((s, t) => s + RAR[t].w, 0);
+    let r = rnd() * total, tier = tiers[tiers.length - 1];
+    for (const t of tiers) { r -= RAR[t].w; if (r < 0) { tier = t; break; } }
+    const list = c.items.filter(i => i.tier === tier);
+    return list[Math.floor(rnd() * list.length)];
+  }
+  function makeItem(item, cls) {
+    const d = el('div', cls);
+    d.style.setProperty('--rc', RAR[item.tier].color);
+    d.append(el('div', 'host'), el('div', 'nm', giftName(item.name)));
+    return d;
+  }
+
+  /* ================= Экраны ================= */
+  const views = { cases: $('#v-cases'), case: $('#v-case'), inv: $('#v-inv'), up: $('#v-up'), codes: $('#v-codes') };
+  function show(name) {
+    for (const k in views) views[k].hidden = k !== name;
+    const tab = name === 'case' ? 'cases' : name;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    try { name === 'case' ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {}
+    window.scrollTo(0, 0);
+    if (name !== 'case') destroyAnims(views.case);
+    if (name !== 'up') { destroyAnims(views.up); up.shown = null; }
+    if (name === 'inv') renderInv();
+    if (name === 'up') { up.limit = TARGETS_PAGE; renderUp(); }
+    if (name === 'codes') renderCodes();
+  }
+
+  function renderCases() {
+    const grid = $('#casesGrid');
+    destroyAnims(grid);
+    grid.textContent = '';
+    for (const c of cases) {
+      const card = el('button', 'case-card');
+      const cover = el('div', 'cover');
+      cover.style.setProperty('--c1', c.color[0]);
+      cover.style.setProperty('--c2', c.color[1]);
+      const host = el('div', 'host');
+      cover.appendChild(host);
+      card.append(cover, el('div', 'ct', c.title), el('div', 'cp', star(c.price)));
+      lazyAnim(host, (c.all.find(i => i.tier === 4) || c.all[0]).name);
+      card.addEventListener('click', () => { haptic.hit(); enterCase(c.id); });
+      grid.appendChild(card);
+    }
+  }
+
+  async function enterCase(id) {
+    const c = cases.find(x => x.id === id);
+    cur = c;
+    show('case');
+    $('#caseTitle').textContent = c.title;
+    $('#casePrice').textContent = 'Цена: ' + star(c.price);
+    const btn = $('#openBtn');
+    btn.disabled = true;
+    btn.textContent = 'Загрузка…';
+    $('#itemsGrid').textContent = '';
+    destroyAnims($('#strip'));
+    $('#strip').textContent = '';
+
+    await prepareCase(c);
+    if (cur !== c || views.case.hidden) return;
+    if (c.items.length < 3) { btn.textContent = 'Анимации недоступны'; toast('Не удалось загрузить анимации'); return; }
+
+    const grid = $('#itemsGrid');
+    for (const item of [...c.items].sort((a, b) => b.tier - a.tier)) {
+      const d = makeItem(item, 'ic');
+      d.appendChild(el('div', 'vl', star(item.value)));
+      lazyThumb(d.querySelector('.host'), item.name);
+      grid.appendChild(d);
+    }
+    await buildStrip(null, 16, 0);
+    setOpenBtn();
+  }
+  function setOpenBtn() {
+    const btn = $('#openBtn');
+    if (!cur) return;
+    btn.disabled = busy;
+    btn.textContent = busy ? 'Открываем…' : `Открыть за ${star(cur.price)}`;
+  }
+
+  /* ================= Рулетка ================= */
+  async function buildStrip(win, len, winIdx) {
+    const strip = $('#strip');
+    destroyAnims(strip);
+    strip.textContent = '';
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateX(0)';
+    await Promise.all(cur.items.map(i => thumb(i.name)));
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < len; i++) {
+      const item = (win && i === winIdx) ? win : pickItem(cur);
+      const d = makeItem(item, 'it');
+      const u = thumbUrls.get(item.name);
+      d.querySelector('.host').appendChild(u ? imgEl(u) : document.createTextNode('🎁'));
+      frag.appendChild(d);
+    }
+    strip.appendChild(frag);
+  }
+
+  async function spin() {
+    if (busy || !cur) return;
+    if (state.balance < cur.price) { toast('Недостаточно звёзд'); haptic.err(); return; }
+    busy = true;
+    setOpenBtn();
+    state.balance -= cur.price;
+    save(); updBal();
+
+    const win = pickItem(cur);
+    const fast = $('#fast').checked;
+    await buildStrip(win, STRIP_LEN, WIN_IDX);
+
+    const strip = $('#strip'), box = $('#roulette');
+    const W = box.clientWidth;
+    // позиция берётся из реальной раскладки, а не из расчётных размеров
+    const winEl = strip.children[WIN_IDX];
+    const winW = winEl.offsetWidth;
+    const winCenter = winEl.offsetLeft - strip.offsetLeft + winW / 2;
+    const step = strip.children[1].offsetLeft - strip.children[0].offsetLeft;
+    const jitter = (rnd() - 0.5) * (winW - 24);
+    const target = -(winCenter + jitter - W / 2);
+    const dur = fast ? 1.4 : 6;
+
+    strip.getBoundingClientRect();
+    strip.style.willChange = 'transform';
+    strip.style.transition = `transform ${dur}s cubic-bezier(.08,.6,.12,1)`;
+    strip.style.transform = `translateX(${target}px)`;
+
+    let run = true, last = -1;
+    (function loop() {
+      if (!run) return;
+      const m = new DOMMatrix(getComputedStyle(strip).transform);
+      const idx = Math.floor((-m.m41 + W / 2) / step);
+      if (idx !== last) { last = idx; haptic.tick(); }
+      requestAnimationFrame(loop);
+    })();
+
+    await new Promise(res => {
+      const done = () => { strip.removeEventListener('transitionend', done); res(); };
+      strip.addEventListener('transitionend', done);
+      setTimeout(done, dur * 1000 + 400);
+    });
+    run = false;
+    strip.style.willChange = '';
+
+    // страховка: под маркером обязан стоять именно выигравший предмет
+    const markX = W / 2 - new DOMMatrix(getComputedStyle(strip).transform).m41;
+    const winLeft = winEl.offsetLeft - strip.offsetLeft;
+    if (markX < winLeft || markX > winLeft + winW) {
+      strip.style.transition = 'none';
+      strip.style.transform = `translateX(${-(winCenter - W / 2)}px)`;
+    }
+
+    [...strip.children].forEach((ch, i) => ch.classList.add(i === WIN_IDX ? 'win' : 'dim'));
+    mount(strip.children[WIN_IDX].querySelector('.host'), win.name); // живая анимация только у победителя
+
+    const inv = { id: state.nextId++, name: win.name, tier: win.tier, value: win.value };
+    state.inv.push(inv);
+    save();
+    haptic.ok();
+    await sleep(700);
+    showResult(inv);
+    busy = false;
+    setOpenBtn();
+  }
+
+  /* ================= Окно выигрыша ================= */
+  function closeModal() {
+    const m = $('#modal');
+    destroyAnims(m);
+    m.hidden = true;
+    m.textContent = '';
+  }
+  function showResult(item) {
+    const m = $('#modal');
+    m.textContent = '';
+    const box = el('div', 'mbox');
+    box.style.setProperty('--rc', RAR[item.tier].color);
+    const host = el('div', 'host');
+    box.append(
+      host,
+      el('span', 'badge', RAR[item.tier].label),
+      el('h3', null, giftName(item.name)),
+      el('div', 'hint', `Стоимость: ${star(item.value)} · ${gramOf(item.value)}`)
+    );
+    const row = el('div', 'row');
+    const sell = el('button', 'btn', `Продать за ${star(sellPrice(item))}`);
+    const keep = el('button', 'btn sec', 'Оставить в инвентаре');
+    sell.addEventListener('click', () => { sellItem(item.id); closeModal(); });
+    keep.addEventListener('click', closeModal);
+    row.append(sell, keep);
+    box.appendChild(row);
+    m.appendChild(box);
+    m.hidden = false;
+    mount(host, item.name);
+  }
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+  /* ================= Инвентарь ================= */
+  function sellItem(id) {
+    const i = state.inv.findIndex(x => x.id === id);
+    if (i < 0) return;
+    const [it] = state.inv.splice(i, 1);
+    const price = sellPrice(it);
+    state.balance += price;
+    save(); updBal();
+    haptic.hit('medium');
+    toast(`Продано: +${star(price)}`);
+    if (!views.inv.hidden) renderInv();
+    if (!views.up.hidden) renderUp();
+  }
+  function renderInv() {
+    const grid = $('#invGrid');
+    grid.textContent = '';
+    const total = state.inv.reduce((s, x) => s + sellPrice(x), 0);
+    $('#invSum').textContent = state.inv.length ? `${state.inv.length} шт. · продажа ${star(total)}` : '';
+    $('#sellAll').hidden = !state.inv.length;
+    if (!state.inv.length) { grid.appendChild(el('div', 'empty', 'Пока пусто. Откройте первый кейс!')); return; }
+    for (const item of [...state.inv].reverse()) {
+      const d = makeItem(item, 'ic');
+      d.appendChild(el('div', 'vl', `${RAR[item.tier].label} · ${star(item.value)}`));
+      const b = el('button', null, `Продать за ${star(sellPrice(item))}`);
+      b.addEventListener('click', e => { e.stopPropagation(); sellItem(item.id); });
+      d.appendChild(b);
+      lazyThumb(d.querySelector('.host'), item.name);
+      grid.appendChild(d);
+    }
+  }
+  $('#sellAll').addEventListener('click', () => {
+    if (!state.inv.length) return;
+    const total = state.inv.reduce((s, x) => s + sellPrice(x), 0);
+    state.inv = [];
+    state.balance += total;
+    save(); updBal(); renderInv();
+    haptic.ok();
+    toast(`Продано всё: +${star(total)}`);
+  });
+
+  /* ================= Апгрейдер ================= */
+  const up = { sel: new Set(), bal: 0, target: null, rot: 0, busy: false, shown: null, limit: TARGETS_PAGE, tk: null };
+  const luckOn = () => !!(state.luck && state.luck.charges > 0);
+
+  function upStake() {
+    return state.inv.filter(i => up.sel.has(i.id)).reduce((s, i) => s + i.value, 0) + up.bal;
+  }
+  function upChance(t) {
+    const st = upStake();
+    if (!t || st <= 0 || t.value <= st) return 0;
+    let c = st / t.value * 100 * (1 - UP_EDGE);
+    if (luckOn()) c = Math.max(c, state.luck.chance);
+    else if (c < UP_MIN) return 0;
+    return Math.min(UP_MAX, c);
+  }
+
+  function renderUp() {
+    up.sel = new Set([...up.sel].filter(id => state.inv.some(i => i.id === id)));
+    up.bal = Math.min(up.bal, state.balance);
+    const slider = $('#upBal');
+    slider.max = state.balance;
+    slider.value = up.bal;
+
+    const inv = $('#upInv');
+    inv.textContent = '';
+    if (!state.inv.length) {
+      inv.appendChild(el('div', 'empty', 'Нет предметов. Откройте кейс или используйте только звёзды.'));
+    } else {
+      for (const item of [...state.inv].sort((a, b) => b.value - a.value)) {
+        const d = makeItem(item, 'ic');
+        if (up.sel.has(item.id)) d.classList.add('sel');
+        d.appendChild(el('div', 'vl', `${RAR[item.tier].label} · ${star(item.value)}`));
+        d.addEventListener('click', () => {
+          if (up.busy) return;
+          if (up.sel.has(item.id)) up.sel.delete(item.id); else up.sel.add(item.id);
+          d.classList.toggle('sel');
+          haptic.hit();
+          refreshUp();
+        });
+        lazyThumb(d.querySelector('.host'), item.name);
+        inv.appendChild(d);
+      }
+    }
+    up.tk = null;
+    refreshUp();
+  }
+
+  function renderTargets() {
+    const st = upStake();
+    const grid = $('#upTargets'), more = $('#upMore');
+    grid.textContent = '';
+    more.hidden = true;
+    if (st <= 0) { grid.appendChild(el('div', 'empty', 'Выберите предметы или добавьте звёзды в ставку')); return; }
+    const list = catalog.filter(t => upChance(t) > 0);
+    if (!list.length) { grid.appendChild(el('div', 'empty', 'Подходящих целей нет. Измените ставку.')); return; }
+    for (const t of list.slice(0, up.limit)) {
+      const d = makeItem(t, 'ic');
+      d._t = t;
+      if (up.target === t) d.classList.add('sel');
+      d.appendChild(el('div', 'vl', `${star(t.value)} · ${fmtPct(upChance(t))}%`));
+      d.addEventListener('click', () => {
+        if (up.busy) return;
+        up.target = up.target === t ? null : t;
+        haptic.hit();
+        refreshUp();
+      });
+      lazyThumb(d.querySelector('.host'), t.name);
+      grid.appendChild(d);
+    }
+    more.hidden = list.length <= up.limit;
+  }
+  $('#upMore').addEventListener('click', () => { up.limit += TARGETS_PAGE; up.tk = null; refreshUp(); });
+
+  function refreshUp() {
+    const st = upStake();
+    if (up.target && upChance(up.target) === 0) up.target = null;
+
+    $('#upBalVal').textContent = fmtN(up.bal);
+    $('#upStake').textContent = st ? star(st) : '—';
+    $('#upStakeSub').textContent = st ? `${up.sel.size} предм. + ${star(up.bal)}` : 'выберите предметы';
+
+    const lk = $('#luck');
+    lk.hidden = !luckOn();
+    if (luckOn()) lk.textContent = `🍀 Повышенная удача: шанс ${state.luck.chance}% · осталось апгрейдов: ${state.luck.charges}`;
+
+    const key = st + '|' + up.limit + '|' + (luckOn() ? state.luck.chance : 0);
+    if (key !== up.tk) { up.tk = key; renderTargets(); }
+    document.querySelectorAll('#upTargets .ic').forEach(d => d.classList.toggle('sel', up.target === d._t));
+
+    const name = up.target ? up.target.name : null;
+    if (up.shown !== name) {
+      up.shown = name;
+      const h = $('#upTHost');
+      if (h._anim) { h._anim.destroy(); h._anim = null; }
+      h.textContent = '';
+      if (name) mount(h, name);
+    }
+    $('#upTName').textContent = up.target ? giftName(up.target.name) : 'не выбрана';
+    $('#upTVal').textContent = up.target ? `${star(up.target.value)} · ${gramOf(up.target.value)}` : '';
+
+    const c = up.target ? upChance(up.target) : 0;
+    $('#gWin').setAttribute('stroke-dasharray', `${UP_C * c / 100} ${UP_C}`);
+    $('#gPct').textContent = c ? fmtPct(c) + '%' : '—';
+    $('#gauge').style.setProperty('--gc', !c ? '#8b93a3' : c >= 60 ? '#4cd964' : c >= 30 ? '#ffcc00' : '#ff6b5e');
+    $('#gSub').textContent = !c ? 'выберите предметы и цель' : c >= 60 ? 'высокий шанс' : c >= 30 ? 'средний шанс' : 'низкий шанс';
+
+    const btn = $('#upBtn');
+    btn.disabled = up.busy || !c;
+    btn.textContent = up.busy ? 'Крутим…' : c ? `Апгрейд · шанс ${fmtPct(c)}%` : 'Выберите предметы и цель';
+  }
+
+  let upRaf = 0;
+  $('#upBal').addEventListener('input', e => {
+    if (up.busy) return;
+    up.bal = Math.min(+e.target.value, state.balance);
+    if (!upRaf) upRaf = requestAnimationFrame(() => { upRaf = 0; refreshUp(); });
+  });
+
+  function showLose(lost) {
+    const m = $('#modal');
+    m.textContent = '';
+    const box = el('div', 'mbox');
+    box.style.setProperty('--rc', '#ff6b5e');
+    const emoji = el('div', null, '😔');
+    emoji.style.fontSize = '64px';
+    box.append(emoji, el('h3', null, 'Не повезло'), el('div', 'hint', `Ставка ${star(lost)} сгорела`));
+    const row = el('div', 'row');
+    const ok = el('button', 'btn', 'Ок');
+    ok.addEventListener('click', closeModal);
+    row.appendChild(ok);
+    box.appendChild(row);
+    m.appendChild(box);
+    m.hidden = false;
+  }
+
+  async function doUpgrade() {
+    const t = up.target, c = t ? upChance(t) : 0;
+    if (up.busy || !t || c <= 0) return;
+    if (up.bal > state.balance) { toast('Недостаточно звёзд'); haptic.err(); return; }
+
+    up.busy = true;
+    const btn = $('#upBtn');
+    btn.disabled = true;
+    btn.textContent = 'Крутим…';
+
+    const stake = upStake();
+    state.inv = state.inv.filter(i => !up.sel.has(i.id));
+    state.balance -= up.bal;
+    if (luckOn()) { state.luck.charges--; if (state.luck.charges <= 0) state.luck = null; }
+    save(); updBal();
+
+    const win = rnd() * 100 < c;                 // сначала результат, потом угол стрелки
+    const winDeg = c * 3.6;
+    const theta = win ? 1 + rnd() * (winDeg - 2) : winDeg + 1 + rnd() * (358 - winDeg);
+    up.rot = Math.ceil(up.rot / 360) * 360 + 360 * 5 + theta;
+
+    const ptr = $('#ptr');
+    ptr.style.willChange = 'transform';
+    ptr.style.transition = 'transform 5s cubic-bezier(.1,.6,.1,1)';
+    ptr.style.transform = `rotate(${up.rot}deg)`;
+
+    let run = true, last = -1;
+    (function loop() {
+      if (!run) return;
+      const m = new DOMMatrix(getComputedStyle(ptr).transform);
+      const k = Math.floor((Math.atan2(m.b, m.a) * 180 / Math.PI + 360) / 10);
+      if (k !== last) { last = k; haptic.tick(); }
+      requestAnimationFrame(loop);
+    })();
+
+    await new Promise(res => {
+      const done = () => { ptr.removeEventListener('transitionend', done); res(); };
+      ptr.addEventListener('transitionend', done);
+      setTimeout(done, 5400);
+    });
+    run = false;
+    ptr.style.willChange = '';
+    await sleep(300);
+
+    up.sel.clear();
+    up.bal = 0;
+    up.target = null;
+    up.busy = false;
+
+    if (win) {
+      const item = { id: state.nextId++, name: t.name, tier: t.tier, value: t.value };
+      state.inv.push(item);
+      save();
+      haptic.ok();
+      showResult(item);
+    } else {
+      haptic.err();
+      showLose(stake);
+    }
+    renderUp();
+  }
+  $('#upBtn').addEventListener('click', doUpgrade);
+
+  /* ================= Промокоды ================= */
+  function activateCode() {
+    const input = $('#codeInput');
+    const code = input.value.trim().toUpperCase();
+    if (!code) { toast('Введите код'); return; }
+    if (!Object.prototype.hasOwnProperty.call(CODES, code)) { haptic.err(); toast('Код не найден'); return; }
+    const def = CODES[code];
+    if (def.until && Date.now() > def.until) { haptic.err(); toast('Срок действия кода истёк'); return; }
+    if (state.codes.includes(code)) { haptic.err(); toast('Код уже использован'); return; }
+
+    let reward = null, msg = 'Код активирован';
+    if (def.item != null) {
+      if (!catalog.length) { toast('Подарки ещё загружаются, попробуйте позже'); return; }
+      const list = catalog.filter(i => i.tier === def.item);
+      const src = list.length ? list : catalog;
+      const t = src[Math.floor(rnd() * src.length)];
+      reward = { id: state.nextId++, name: t.name, tier: t.tier, value: t.value };
+      state.inv.push(reward);
+    }
+    if (def.coins) { state.balance += def.coins; msg = `Код активирован: +${star(def.coins)}`; }
+    if (def.luck) {
+      const old = state.luck || { charges: 0, chance: 0 };
+      state.luck = { charges: old.charges + def.luck.charges, chance: Math.max(old.chance, def.luck.chance) };
+      msg = `🍀 Удача ${state.luck.chance}% на ${state.luck.charges} апгрейд(а)`;
+    }
+    state.codes.push(code);
+    save(); updBal();
+    input.value = '';
+    haptic.ok();
+    renderCodes();
+    if (reward) showResult(reward); else toast(msg);
+  }
+  function renderCodes() {
+    const list = $('#codeList');
+    list.textContent = '';
+    if (!state.codes.length) { list.appendChild(el('div', 'hint', 'Пока нет активированных кодов.')); return; }
+    for (const code of [...state.codes].reverse()) {
+      const row = el('div', 'code-row');
+      row.append(el('span', null, code), el('span', null, '✅'));
+      list.appendChild(row);
+    }
+  }
+  $('#codeBtn').addEventListener('click', activateCode);
+  $('#codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') activateCode(); });
+
+  /* ================= Бонус ================= */
+  function updBonus() {
+    const left = Math.max(0, state.lastBonus + 864e5 - Date.now());
+    $('#bonus').disabled = left > 0;
+    $('#bonusTxt').textContent = left > 0
+      ? `через ${Math.floor(left / 36e5)} ч ${Math.floor(left % 36e5 / 6e4)} мин`
+      : '+' + star(BONUS);
+  }
+  $('#bonus').addEventListener('click', () => {
+    if (Date.now() - state.lastBonus < 864e5) return;
+    state.lastBonus = Date.now();
+    state.balance += BONUS;
+    save(); updBal(); updBonus();
+    haptic.ok();
+    toast(`Бонус: +${star(BONUS)}`);
+  });
+  setInterval(() => { if (!views.cases.hidden && !document.hidden) updBonus(); }, 30000);
+
+  /* ================= Навигация ================= */
+  document.querySelectorAll('.tabs button').forEach(b =>
+    b.addEventListener('click', () => { haptic.hit(); if (!busy && !up.busy) show(b.dataset.tab); }));
+  $('#back').addEventListener('click', () => { if (!busy) show('cases'); });
+  try { tg.BackButton.onClick(() => { if (!busy) show('cases'); }); } catch (e) {}
+  $('#openBtn').addEventListener('click', spin);
+
+  /* ================= Старт ================= */
+  (async function init() {
+    updBal();
+    updBonus();
+    const startCode = (new URLSearchParams(location.search).get('code') ||
+      (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '').trim();
+    if (startCode) $('#codeInput').value = startCode.toUpperCase();
+    try {
+      const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (u && u.first_name) $('#user').textContent = '👋 ' + u.first_name;
+    } catch (e) {}
+    try {
+      const pool = await loadPool();
+      buildCases(pool);
+      buildCatalog(pool);
+      renderCases();
+      if ($('#codeInput').value) show('codes');
+    } catch (e) {
+      const g = $('#casesGrid');
+      g.style.display = 'block';
+      g.textContent = '';
+      g.appendChild(el('div', 'err',
+        'Не удалось получить список подарков (' + e.message + '). ' +
+        'Попробуйте позже или передайте названия в адресе: ?gifts=plushpepe,heartlocket,…'));
+    }
+  })();
+})();
+</script>
+</body>
+</html>
